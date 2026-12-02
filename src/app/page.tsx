@@ -99,6 +99,7 @@ export default function HomePage() {
   const [isMapModalOpen, setIsMapModalOpen] = useState(false);
   const [isSafetyModalOpen, setIsSafetyModalOpen] = useState(false);
   const [promoIndex, setPromoIndex] = useState(0);
+  const [visibleCount, setVisibleCount] = useState(24);
 
   useEffect(() => {
     if (!isSupabaseConfigured || !supabase) return;
@@ -115,6 +116,7 @@ export default function HomePage() {
   }, []);
 
   const handleSelectCategory = (category: ListingCategory) => {
+    setVisibleCount(24);
     setFilters((prev) => ({
       ...prev,
       category: prev.category === category ? "all" : category,
@@ -122,6 +124,7 @@ export default function HomePage() {
   };
 
   const handleResetFilters = () => {
+    setVisibleCount(24);
     setFilters(INITIAL_FILTERS);
   };
 
@@ -517,9 +520,14 @@ export default function HomePage() {
         {/* 5. "MASHHUR E'LONLAR" BO'LIMI */}
         <section id="popular-listings" className="mt-5">
           <div className="flex items-center justify-between">
-            <h2 className="text-lg font-extrabold text-slate-900 sm:text-xl dark:text-white">
-              🔥 Mashhur e&apos;lonlar
-            </h2>
+            <div className="flex items-center gap-2">
+              <h2 className="text-lg font-extrabold text-slate-900 sm:text-xl dark:text-white">
+                🔥 Mashhur e&apos;lonlar
+              </h2>
+              <span className="rounded-full bg-[#081B33]/8 px-2.5 py-0.5 text-xs font-bold text-[#081B33] dark:bg-[#F59E0B]/15 dark:text-[#F59E0B]">
+                {filteredListings.length} ta
+              </span>
+            </div>
             <button
               type="button"
               onClick={handleResetFilters}
@@ -537,11 +545,31 @@ export default function HomePage() {
               ))}
             </div>
           ) : filteredListings.length > 0 ? (
-            <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-              {filteredListings.map((item) => (
-                <AppListingCard key={item.id} listing={item} />
-              ))}
-            </div>
+            <>
+              <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+                {filteredListings.slice(0, visibleCount).map((item) => (
+                  <AppListingCard key={item.id} listing={item} />
+                ))}
+              </div>
+
+              {visibleCount < filteredListings.length && (
+                <div className="mt-6 flex justify-center">
+                  <button
+                    type="button"
+                    onClick={() => setVisibleCount((prev) => prev + 24)}
+                    className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-[#081B33] to-[#153663] px-6 py-3 text-xs font-extrabold text-[#F59E0B] shadow-md shadow-[#081B33]/20 ring-1 ring-[#F59E0B]/35 transition-all hover:brightness-110 sm:text-sm"
+                  >
+                    <span>
+                      Yana ko&apos;rsatish (
+                      {Math.min(24, filteredListings.length - visibleCount)} ta)
+                    </span>
+                    <span className="rounded-lg bg-white/10 px-2 py-0.5 text-[11px] text-white">
+                      {visibleCount} / {filteredListings.length}
+                    </span>
+                  </button>
+                </div>
+              )}
+            </>
           ) : (
             <div className="mt-4 rounded-3xl bg-white p-10 text-center shadow-xs ring-1 ring-slate-200/70 dark:bg-[#151F32] dark:ring-slate-700/60">
               <RotateCcw className="mx-auto h-8 w-8 text-slate-300 dark:text-slate-600" />

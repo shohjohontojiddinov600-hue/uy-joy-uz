@@ -152,7 +152,7 @@ export const AMENITIES_OPTIONS = [
   "24/7 Xavfsizlik",
 ];
 
-export const MOCK_LISTINGS: Listing[] = [
+export const BASE_MOCK_LISTINGS: Listing[] = [
   {
     id: "uy-101",
     title: "Yangi qurilgan zamonaviy 3 xonali kvartira",
@@ -307,6 +307,219 @@ export const MOCK_LISTINGS: Listing[] = [
       "Markaziy bog' yaqinida joylashgan, shinam va yorug' 3 xonali kvartira. Toza pod'ezd, tinch qo'shnilar, barcha zamonaviy maishiy texnikalar bilan.",
     amenities: ["Mebel", "Konditsioner", "Televizor", "Muzlatkich"],
   },
+];
+
+const SALE_IMAGES = [
+  "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=900&q=80",
+  "https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?auto=format&fit=crop&w=900&q=80",
+  "https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?auto=format&fit=crop&w=900&q=80",
+  "https://images.unsplash.com/photo-1512917774080-9991f1c4c750?auto=format&fit=crop&w=900&q=80",
+  "https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=900&q=80",
+  "https://images.unsplash.com/photo-1600566753376-12c8ab7fb75b?auto=format&fit=crop&w=900&q=80",
+];
+
+const RENT_IMAGES = [
+  "https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=900&q=80",
+  "https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?auto=format&fit=crop&w=900&q=80",
+  "https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?auto=format&fit=crop&w=900&q=80",
+  "https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?auto=format&fit=crop&w=900&q=80",
+  "https://images.unsplash.com/photo-1616137466211-f939a420be84?auto=format&fit=crop&w=900&q=80",
+  "https://images.unsplash.com/photo-1484154218962-a197022b5858?auto=format&fit=crop&w=900&q=80",
+];
+
+const STUDENT_IMAGES = [
+  "https://images.unsplash.com/photo-1555854877-bab0e564b8d5?auto=format&fit=crop&w=900&q=80",
+  "https://images.unsplash.com/photo-1595526114035-0d45ed16cfbf?auto=format&fit=crop&w=900&q=80",
+  "https://images.unsplash.com/photo-1540518614846-7eded433c457?auto=format&fit=crop&w=900&q=80",
+  "https://images.unsplash.com/photo-1513694203232-719a280e022f?auto=format&fit=crop&w=900&q=80",
+  "https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=900&q=80",
+];
+
+const REGION_UNIVERSITIES: Record<string, string[]> = {
+  "Toshkent shahri": ["O'zMU", "TDTU", "TATU", "KIUT", "TDYU", "INHA"],
+  "Toshkent viloyati": ["ChDPU", "TDAU", "Olmaliq filiali"],
+  "Namangan viloyati": ["NamDU", "NamMTI", "NamMQI"],
+  "Andijon viloyati": ["ADU", "AndMI", "ADTI"],
+  "Farg'ona viloyati": ["FarDU", "FarPI", "TATU Farg'ona"],
+  "Samarqand viloyati": ["SamDU", "SamDTU", "SamISI"],
+  "Buxoro viloyati": ["BuxDU", "BuxDTI", "BuxMTI"],
+  "Xorazm viloyati": ["UrDU", "TTA Urganch"],
+  "Qashqadaryo viloyati": ["QarDU", "QarMII"],
+  "Surxondaryo viloyati": ["TerDU", "TTA Termiz"],
+  "Jizzax viloyati": ["JDPU", "JizPI"],
+  "Sirdaryo viloyati": ["GulDU"],
+  "Navoiy viloyati": ["NavDPI", "NDKTU"],
+  "Qoraqalpog'iston": ["QQDU", "NDPI"],
+};
+
+const SALE_TITLES = [
+  "Yangi qurilgan zamonaviy kvartira",
+  "Yevro ta'mirli shinam xonadon",
+  "Kadastrli tayyor keng kvartira",
+  "Markazda joylashgan hashamatli uy",
+  "Shinam hovli va bog'li xonadon",
+  "Metro va bekatga yaqin yangi uy",
+];
+
+const RENT_TITLES = [
+  "Oilaviy uzoq muddatli ijara kvartira",
+  "Barcha sharoitli toza xonadon ijaraga",
+  "Yangi ta'mirlangan shinam ijara uy",
+  "Mebel va texnikali qulay kvartira",
+  "Markazda tinch va yorug' xonadon",
+];
+
+const STUDENT_TITLES = [
+  "Talabalar uchun qulay yotoqxona o'rni",
+  "OTM yaqinida talabalarga sheriklikka joy",
+  "Talaba yigit-qizlar uchun jihozlangan xona",
+  "Wi-Fi va barcha qulaylikli talabalar uyi",
+  "Universitetga piyoda 5 daqiqalik yotoqxona",
+];
+
+function generateExtraListings(count: number): Listing[] {
+  const regionEntries = Object.entries(UZBEKISTAN_REGIONS).filter(
+    ([region]) => region !== "Barchasi"
+  );
+  const categories: Listing["category"][] = ["sale", "rent", "student_dorm"];
+  const genders: ("boys" | "girls" | "any")[] = ["boys", "girls", "any"];
+  const phones = ["90", "91", "93", "94", "95", "97", "99", "88", "77"];
+
+  const result: Listing[] = [];
+  const baseTime = new Date("2026-12-02T12:00:00.000Z").getTime();
+
+  for (let i = 0; i < count; i++) {
+    const category = categories[i % categories.length];
+    const [city, districts] = regionEntries[i % regionEntries.length];
+    const district = districts[(i * 3) % districts.length];
+    const rooms = category === "student_dorm" ? 1 + (i % 3) : 1 + (i % 5);
+    const floorNum = 1 + (i % 12);
+    const totalFloors = Math.max(floorNum + 1, 5 + (i % 12));
+    const hoursAgo = 1 + (i % 72);
+    const createdAt = new Date(baseTime - hoursAgo * 3_600_000).toISOString();
+
+    const phoneCode = phones[i % phones.length];
+    const n1 = String(100 + ((i * 17) % 900));
+    const n2 = String(10 + ((i * 13) % 90));
+    const n3 = String(10 + ((i * 7) % 90));
+    const contactPhone = `+998 ${phoneCode} ${n1} ${n2} ${n3}`;
+
+    if (category === "sale") {
+      const priceUsd = 28000 + ((i * 4500) % 145000);
+      const area = 42 + rooms * 18 + (i % 20);
+      const title = `${district}da ${rooms} xonali ${SALE_TITLES[i % SALE_TITLES.length].toLowerCase()}`;
+      const imgStart = i % SALE_IMAGES.length;
+      const images = [
+        SALE_IMAGES[imgStart],
+        SALE_IMAGES[(imgStart + 1) % SALE_IMAGES.length],
+        SALE_IMAGES[(imgStart + 2) % SALE_IMAGES.length],
+      ];
+
+      result.push({
+        id: `uy-${107 + i}`,
+        title,
+        category: "sale",
+        price: priceUsd,
+        currency: "USD",
+        city,
+        district,
+        address: `${city}, ${district}, ${10 + (i % 85)}-uy`,
+        area_sqm: area,
+        rooms,
+        floor: `${floorNum} / ${totalFloors} qavat`,
+        isVerified: i % 3 !== 0,
+        status: "active",
+        created_at: createdAt,
+        contact_phone: contactPhone,
+        images,
+        description: `${city}, ${district} hududida joylashgan, barcha hujjatlari va kadastri tayyor ${rooms} xonali zamonaviy xonadon. Maktab, bog'cha va do'konlarga yaqin.`,
+        amenities: ["Kadastr tayyor", "Mebel", "Konditsioner", "Issiq suv"],
+      });
+    } else if (category === "rent") {
+      const isUsd = i % 2 === 0;
+      const price = isUsd
+        ? 250 + ((i * 45) % 650)
+        : 2200000 + ((i * 350000) % 5500000);
+      const area = 38 + rooms * 15 + (i % 15);
+      const title = `${district}da ${rooms} xonali ${RENT_TITLES[i % RENT_TITLES.length].toLowerCase()}`;
+      const imgStart = i % RENT_IMAGES.length;
+      const images = [
+        RENT_IMAGES[imgStart],
+        RENT_IMAGES[(imgStart + 1) % RENT_IMAGES.length],
+        RENT_IMAGES[(imgStart + 2) % RENT_IMAGES.length],
+      ];
+
+      result.push({
+        id: `uy-${107 + i}`,
+        title,
+        category: "rent",
+        price,
+        currency: isUsd ? "USD" : "UZS",
+        pricePeriod: "oyiga",
+        city,
+        district,
+        address: `${city}, ${district}, ${5 + (i % 60)}-uy`,
+        area_sqm: area,
+        rooms,
+        floor: `${floorNum} / ${totalFloors} qavat`,
+        isVerified: i % 2 === 0,
+        status: "active",
+        created_at: createdAt,
+        contact_phone: contactPhone,
+        images,
+        description: `${district}da uzoq muddatga oila yoki tartibli ijarachilar uchun barcha sharoitlari bor ${rooms} xonali kvartira. Wi-Fi, muzlatkich va kir yuvish mashinasi mavjud.`,
+        amenities: ["Wi-Fi", "Mebel", "Muzlatkich", "Kir yuvish mashinasi", "Issiq suv"],
+      });
+    } else {
+      const univList = REGION_UNIVERSITIES[city] || ["OTM"];
+      const univ = univList[i % univList.length];
+      const walkMin = 3 + (i % 12);
+      const spots = 1 + (i % 5);
+      const gender = genders[i % genders.length];
+      const priceUzs = 650000 + ((i * 100000) % 1100000);
+      const area = 18 + spots * 6 + (i % 12);
+      const title = `${univ} yaqinida ${STUDENT_TITLES[i % STUDENT_TITLES.length].toLowerCase()}`;
+      const imgStart = i % STUDENT_IMAGES.length;
+      const images = [
+        STUDENT_IMAGES[imgStart],
+        STUDENT_IMAGES[(imgStart + 1) % STUDENT_IMAGES.length],
+        STUDENT_IMAGES[(imgStart + 2) % STUDENT_IMAGES.length],
+      ];
+
+      result.push({
+        id: `uy-${107 + i}`,
+        title,
+        category: "student_dorm",
+        price: priceUzs,
+        currency: "UZS",
+        pricePeriod: "oyiga / kishi",
+        city,
+        district,
+        address: `${city}, ${district}, Talabalar massivi ${1 + (i % 40)}`,
+        area_sqm: area,
+        rooms,
+        floor: `${1 + (i % 5)} / ${5 + (i % 4)} qavat`,
+        student_gender: gender,
+        available_spots: spots,
+        with_owner: i % 4 === 0,
+        nearUniversity: `${univ} (${walkMin} daqiqa piyoda)`,
+        isVerified: i % 3 !== 1,
+        status: "active",
+        created_at: createdAt,
+        contact_phone: contactPhone,
+        images,
+        description: `${univ} talabalari uchun ${district}da barcha sharoitlarga ega shinam yotoqxona / ijara joy. Tezkor Wi-Fi, dars qilish stoli, muzlatkich va issiq suv doimiy.`,
+        amenities: ["Wi-Fi", "Mebel", "Muzlatkich", "Issiq suv", "Kir yuvish mashinasi"],
+      });
+    }
+  }
+
+  return result;
+}
+
+export const MOCK_LISTINGS: Listing[] = [
+  ...BASE_MOCK_LISTINGS,
+  ...generateExtraListings(540),
 ];
 
 export function formatListingPrice(listing: Listing): string {
