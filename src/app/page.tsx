@@ -33,6 +33,13 @@ import { fetchActiveListings } from "@/lib/listingsApi";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import { Listing, ListingCategory } from "@/types/listing";
 
+function normalizeSearchText(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/['‘’`ʻ]/g, "")
+    .trim();
+}
+
 const INITIAL_FILTERS: ExtendedFilterState = {
   category: "all",
   city: "Barchasi",
@@ -179,22 +186,34 @@ export default function HomePage() {
       }
 
       if (filters.searchQuery.trim()) {
-        const q = filters.searchQuery.toLowerCase();
-        const matchesTitle = item.title.toLowerCase().includes(q);
-        const matchesCity = item.city.toLowerCase().includes(q);
-        const matchesDistrict = item.district.toLowerCase().includes(q);
-        const matchesAddress = (item.address || "").toLowerCase().includes(q);
-        const matchesUniv = (item.nearUniversity || "")
-          .toLowerCase()
-          .includes(q);
+        const normalizedQuery = normalizeSearchText(filters.searchQuery);
+        const terms = normalizedQuery.split(/\s+/).filter(Boolean);
 
-        if (
-          !matchesTitle &&
-          !matchesCity &&
-          !matchesDistrict &&
-          !matchesAddress &&
-          !matchesUniv
-        ) {
+        const categoryKeywords =
+          item.category === "sale"
+            ? "sotuv sotiladi uy kvartira"
+            : item.category === "rent"
+            ? "ijara kvartira oilaviy"
+            : "talabalar yotoqxona sheriklik joy";
+
+        const searchableText = normalizeSearchText(
+          [
+            item.title,
+            item.city,
+            item.district,
+            item.address || "",
+            item.nearUniversity || "",
+            item.description,
+            item.amenities.join(" "),
+            `${item.rooms} xona xonali`,
+            categoryKeywords,
+          ].join(" ")
+        );
+
+        const allTermsMatch = terms.every((term) =>
+          searchableText.includes(term)
+        );
+        if (!allTermsMatch) {
           return false;
         }
       }
@@ -287,29 +306,47 @@ export default function HomePage() {
 
         {/* 2. QIDIRUV VA FILTR QATORI (Search Bar) */}
         <div id="search-bar" className="mt-4">
-          <div className="flex items-center rounded-2xl bg-white/95 px-4 py-2 shadow-[0_4px_20px_-2px_rgba(15,23,42,0.06)] ring-1 ring-slate-200/70 focus-within:ring-2 focus-within:ring-[#1D61E7] dark:bg-[#151F32] dark:ring-slate-700/70">
-            <Search className="h-5 w-5 shrink-0 text-slate-400" />
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              searchInputRef.current?.blur();
+              document
+                .getElementById("popular-listings")
+                ?.scrollIntoView({ behavior: "smooth" });
+            }}
+            className="flex items-center rounded-2xl bg-white/95 px-3.5 py-2 shadow-[0_4px_20px_-2px_rgba(15,23,42,0.06)] ring-1 ring-slate-200/70 focus-within:ring-2 focus-within:ring-[#081B33] dark:bg-[#151F32] dark:ring-slate-700/70 dark:focus-within:ring-[#F59E0B]"
+          >
+            <button
+              type="submit"
+              aria-label="Qidirish"
+              className="shrink-0 rounded-xl p-1 text-slate-400 transition-colors hover:text-[#081B33] dark:hover:text-[#F59E0B]"
+            >
+              <Search className="h-5 w-5" />
+            </button>
             <input
               ref={searchInputRef}
-              type="text"
+              type="search"
+              enterKeyHint="search"
               value={filters.searchQuery}
-              onChange={(e) =>
+              onChange={(e) => {
+                setVisibleCount(24);
                 setFilters((prev) => ({
                   ...prev,
                   searchQuery: e.target.value,
-                }))
-              }
-              placeholder="Viloyat, tuman yoki uylarni qidiring..."
-              className="w-full bg-transparent px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none dark:text-white"
+                }));
+              }}
+              placeholder="Viloyat, tuman, OTM yoki xona soni (mas: Toshkent 2 xona)..."
+              className="w-full bg-transparent px-2.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none dark:text-white"
             />
             {filters.searchQuery && (
               <button
                 type="button"
-                onClick={() =>
-                  setFilters((prev) => ({ ...prev, searchQuery: "" }))
-                }
+                onClick={() => {
+                  setVisibleCount(24);
+                  setFilters((prev) => ({ ...prev, searchQuery: "" }));
+                }}
                 aria-label="Qidiruvni tozalash"
-                className="mr-2 rounded-full p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800"
+                className="mr-1.5 rounded-full p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -319,12 +356,37 @@ export default function HomePage() {
               type="button"
               onClick={() => setIsFilterModalOpen(true)}
               aria-label="Filtr"
-              className="ml-2.5 flex items-center gap-1.5 rounded-xl px-2 py-1.5 text-xs font-bold text-[#1D61E7] transition-colors hover:bg-[#EAF2FF] dark:text-blue-400 dark:hover:bg-blue-500/15"
+              className="ml-2 flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-bold text-[#081B33] transition-colors hover:bg-[#081B33]/8 dark:text-[#F59E0B] dark:hover:bg-[#F59E0B]/15"
             >
               <SlidersHorizontal className="h-4 w-4" />
               <span className="hidden sm:inline">Filtr</span>
             </button>
-          </div>
+          </form>
+
+          {/* Qidiruv natijasi tezkor paneli */}
+          {filters.searchQuery.trim() && (
+            <div className="mt-2.5 flex items-center justify-between gap-2 rounded-xl border border-[#F59E0B]/30 bg-[#081B33] px-3.5 py-2 text-xs text-white shadow-xs">
+              <span className="truncate">
+                &ldquo;<strong>{filters.searchQuery.trim()}</strong>&rdquo;
+                bo&apos;yicha{" "}
+                <strong className="text-[#F59E0B]">
+                  {filteredListings.length} ta
+                </strong>{" "}
+                e&apos;lon topildi
+              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  document
+                    .getElementById("popular-listings")
+                    ?.scrollIntoView({ behavior: "smooth" })
+                }
+                className="shrink-0 rounded-lg bg-[#F59E0B] px-2.5 py-1 text-[11px] font-extrabold text-slate-950 hover:brightness-110"
+              >
+                Ko&apos;rish ↓
+              </button>
+            </div>
+          )}
 
           {filters.city !== "Barchasi" && (
             <div className="mt-2.5 flex items-center justify-between rounded-xl bg-[#EAF2FF] px-3.5 py-2 text-xs font-medium text-[#1D61E7] dark:bg-blue-500/15 dark:text-blue-300">
