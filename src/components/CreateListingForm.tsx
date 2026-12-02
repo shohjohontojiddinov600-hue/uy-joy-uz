@@ -330,6 +330,12 @@ export default function CreateListingForm({
           isVerified: true,
         };
         saveLocalListing(localListing);
+        // Boshqa foydalanuvchilar ham ko'rishi uchun serverga ham yuboramiz
+        fetch("/api/listings", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(localListing),
+        }).catch(() => {});
         setCreatedListing(localListing);
         showToast({ type: "success", message: "E'lon muvaffaqiyatli joylandi!" });
         onSuccess?.(localListing);

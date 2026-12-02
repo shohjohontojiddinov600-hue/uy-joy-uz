@@ -3,6 +3,9 @@ import { Listing, ListingStatus } from "@/types/listing";
 const LOCAL_LISTINGS_KEY = "uyjoy_user_listings";
 export const LOCAL_LISTINGS_CHANGED_EVENT = "uyjoy-local-listings-changed";
 
+const FALLBACK_IMAGE =
+  "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1000&q=80";
+
 export function getLocalListings(): Listing[] {
   if (typeof window === "undefined") return [];
   try {
@@ -19,23 +22,26 @@ export function saveLocalListing(listing: Listing): void {
   if (typeof window === "undefined") return;
   const current = getLocalListings();
   const next = [listing, ...current.filter((item) => item.id !== listing.id)];
-  try {
-    window.localStorage.setItem(LOCAL_LISTINGS_KEY, JSON.stringify(next));
-    window.dispatchEvent(new CustomEvent(LOCAL_LISTINGS_CHANGED_EVENT));
-  } catch {
-    // localStorage quota exceeded bo'lsa, rasmlarni qisqartirib saqlaymiz
-    const fallbackListing: Listing = {
-      ...listing,
-      images: listing.images.slice(0, 1),
-    };
+
+  const attempts: Listing[][] = [
+    next,
+    [
+      { ...listing, images: listing.images.slice(0, 1) },
+      ...current.filter((item) => item.id !== listing.id),
+    ],
+    [
+      { ...listing, images: [FALLBACK_IMAGE] },
+      ...current.filter((item) => item.id !== listing.id),
+    ],
+  ];
+
+  for (const candidate of attempts) {
     try {
-      window.localStorage.setItem(
-        LOCAL_LISTINGS_KEY,
-        JSON.stringify([fallbackListing, ...current])
-      );
+      window.localStorage.setItem(LOCAL_LISTINGS_KEY, JSON.stringify(candidate));
       window.dispatchEvent(new CustomEvent(LOCAL_LISTINGS_CHANGED_EVENT));
+      return;
     } catch {
-      // ignore
+      // Try lighter image payload
     }
   }
 }
@@ -84,4 +90,3 @@ export function fileToDataUrl(file: File): Promise<string> {
     reader.readAsDataURL(file);
   });
 }
-

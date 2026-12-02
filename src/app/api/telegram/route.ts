@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { readSharedListings } from "@/lib/sharedListingsStore";
 import { formatListingPrice, MOCK_LISTINGS } from "@/data/mockListings";
 import { fetchActiveListings } from "@/lib/listingsApi";
 import { Listing, ListingType } from "@/types/listing";
@@ -47,15 +48,21 @@ async function telegramApi(
 }
 
 async function getAllListings(): Promise<Listing[]> {
+  let shared: Listing[] = [];
   try {
-    const dbListings = await fetchActiveListings();
-    if (dbListings.length > 0) {
-      return [...dbListings, ...MOCK_LISTINGS];
-    }
+    shared = (await readSharedListings()).filter((l) => l.status === "active");
+  } catch {
+    // ignore
+  }
+
+  let dbListings: Listing[] = [];
+  try {
+    dbListings = await fetchActiveListings();
   } catch {
     // Fallback to MOCK_LISTINGS
   }
-  return MOCK_LISTINGS;
+
+  return [...shared, ...dbListings, ...MOCK_LISTINGS];
 }
 
 function formatListingsMessage(

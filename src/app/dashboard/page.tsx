@@ -156,6 +156,11 @@ export default function DashboardPage() {
       let updated: Listing | null = null;
       if (item.id.startsWith("uy-user-")) {
         updated = updateLocalListingStatus(item.id, nextStatus);
+        fetch("/api/listings", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: item.id, status: nextStatus }),
+        }).catch(() => {});
       } else if (currentUser) {
         updated = await updateListingStatusInDb(
           item.id,
@@ -196,6 +201,9 @@ export default function DashboardPage() {
     try {
       if (item.id.startsWith("uy-user-")) {
         deleteLocalListing(item.id);
+        fetch(`/api/listings?id=${encodeURIComponent(item.id)}`, {
+          method: "DELETE",
+        }).catch(() => {});
       } else if (currentUser) {
         await deleteListingInDb(item.id, currentUser.id, item.images);
       }

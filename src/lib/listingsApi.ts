@@ -193,6 +193,28 @@ export async function fetchListingById(
     };
   }
 
+  if (typeof window !== "undefined") {
+    try {
+      const res = await fetch("/api/listings", { cache: "no-store" });
+      if (res.ok) {
+        const payload = (await res.json()) as { listings?: Listing[] };
+        const sharedMatch = payload.listings?.find((item) => item.id === id);
+        if (sharedMatch) {
+          return {
+            listing: sharedMatch,
+            owner: {
+              full_name: "E'lon muallifi",
+              phone_number: sharedMatch.contact_phone,
+              created_at: sharedMatch.created_at || new Date().toISOString(),
+            },
+          };
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }
+
   if (!supabase) return null;
 
   const { data, error } = await supabase

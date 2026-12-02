@@ -109,6 +109,11 @@ export default function EditListingModal({
           contact_phone: valid.contact_phone,
         };
         updateLocalListing(updatedLocal);
+        fetch("/api/listings", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(updatedLocal),
+        }).catch(() => {});
         showToast({ type: "success", message: "E'lon muvaffaqiyatli yangilandi!" });
         onUpdated(updatedLocal);
         onClose();

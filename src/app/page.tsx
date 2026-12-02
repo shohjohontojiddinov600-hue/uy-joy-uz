@@ -114,34 +114,65 @@ export default function HomePage() {
   const [visibleCount, setVisibleCount] = useState(24);
 
   useEffect(() => {
-    const applyListings = (dbItems: Listing[] = []) => {
+    const mergeUniqueListings = (
+      localItems: Listing[],
+      sharedItems: Listing[],
+      dbItems: Listing[]
+    ) => {
+      const seen = new Set<string>();
+      const merged: Listing[] = [];
+      for (const item of [
+        ...localItems,
+        ...sharedItems,
+        ...dbItems,
+        ...MOCK_LISTINGS,
+      ]) {
+        if (!seen.has(item.id)) {
+          seen.add(item.id);
+          merged.push(item);
+        }
+      }
+      setListings(merged);
+    };
+
+    const loadAll = async () => {
       const localActive = getLocalListings().filter(
         (item) => item.status === "active"
       );
-      setListings([...localActive, ...dbItems, ...MOCK_LISTINGS]);
+      mergeUniqueListings(localActive, [], []);
+
+      let sharedItems: Listing[] = [];
+      try {
+        const res = await fetch("/api/listings", { cache: "no-store" });
+        if (res.ok) {
+          const data = (await res.json()) as { listings?: Listing[] };
+          if (Array.isArray(data.listings)) {
+            sharedItems = data.listings;
+          }
+        }
+      } catch {
+        // ignore
+      }
+
+      let dbItems: Listing[] = [];
+      if (isSupabaseConfigured && supabase) {
+        try {
+          dbItems = await fetchActiveListings();
+        } catch {
+          // ignore
+        }
+      }
+
+      mergeUniqueListings(localActive, sharedItems, dbItems);
+      setLoadingListings(false);
     };
 
-    applyListings();
+    loadAll();
 
     const onLocalChange = () => {
-      applyListings();
+      loadAll();
     };
     window.addEventListener(LOCAL_LISTINGS_CHANGED_EVENT, onLocalChange);
-
-    if (!isSupabaseConfigured || !supabase) {
-      setLoadingListings(false);
-      return () => {
-        window.removeEventListener(LOCAL_LISTINGS_CHANGED_EVENT, onLocalChange);
-      };
-    }
-
-    fetchActiveListings()
-      .then((dbListings) => {
-        applyListings(dbListings);
-      })
-      .finally(() => {
-        setLoadingListings(false);
-      });
 
     return () => {
       window.removeEventListener(LOCAL_LISTINGS_CHANGED_EVENT, onLocalChange);
