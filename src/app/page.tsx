@@ -14,6 +14,7 @@ import {
   Moon,
   RotateCcw,
   Search,
+  Send,
   ShieldCheck,
   SlidersHorizontal,
   Sun,
@@ -671,14 +672,25 @@ export default function HomePage() {
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={() => setIsSafetyModalOpen(true)}
-              className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-gradient-to-r from-[#F59E0B] to-[#D97706] px-3.5 py-2 text-xs font-extrabold text-slate-950 shadow-xs transition-all hover:brightness-110"
-            >
-              <span>Batafsil</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <a
+                href={`https://t.me/${process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME || "UyJoy_sotuv_bot"}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-white/25 bg-white/10 px-3.5 py-2 text-xs font-bold text-white transition-colors hover:bg-white/20"
+              >
+                <Send className="h-3.5 w-3.5 text-[#F59E0B]" />
+                <span>Telegram Bot</span>
+              </a>
+              <button
+                type="button"
+                onClick={() => setIsSafetyModalOpen(true)}
+                className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-gradient-to-r from-[#F59E0B] to-[#D97706] px-3.5 py-2 text-xs font-extrabold text-slate-950 shadow-xs transition-all hover:brightness-110"
+              >
+                <span>Batafsil</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
           </div>
         </section>
       </div>
