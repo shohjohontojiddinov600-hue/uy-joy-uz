@@ -31,6 +31,10 @@ import { useTheme } from "@/components/ThemeProvider";
 import { useToast } from "@/components/ToastProvider";
 import { MOCK_LISTINGS, UZBEKISTAN_REGIONS } from "@/data/mockListings";
 import { fetchActiveListings } from "@/lib/listingsApi";
+import {
+  getLocalListings,
+  LOCAL_LISTINGS_CHANGED_EVENT,
+} from "@/lib/localListings";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import { Listing, ListingCategory } from "@/types/listing";
 
@@ -110,17 +114,38 @@ export default function HomePage() {
   const [visibleCount, setVisibleCount] = useState(24);
 
   useEffect(() => {
-    if (!isSupabaseConfigured || !supabase) return;
+    const applyListings = (dbItems: Listing[] = []) => {
+      const localActive = getLocalListings().filter(
+        (item) => item.status === "active"
+      );
+      setListings([...localActive, ...dbItems, ...MOCK_LISTINGS]);
+    };
+
+    applyListings();
+
+    const onLocalChange = () => {
+      applyListings();
+    };
+    window.addEventListener(LOCAL_LISTINGS_CHANGED_EVENT, onLocalChange);
+
+    if (!isSupabaseConfigured || !supabase) {
+      setLoadingListings(false);
+      return () => {
+        window.removeEventListener(LOCAL_LISTINGS_CHANGED_EVENT, onLocalChange);
+      };
+    }
 
     fetchActiveListings()
       .then((dbListings) => {
-        if (dbListings.length > 0) {
-          setListings([...dbListings, ...MOCK_LISTINGS]);
-        }
+        applyListings(dbListings);
       })
       .finally(() => {
         setLoadingListings(false);
       });
+
+    return () => {
+      window.removeEventListener(LOCAL_LISTINGS_CHANGED_EVENT, onLocalChange);
+    };
   }, []);
 
   const handleSelectCategory = (category: ListingCategory) => {

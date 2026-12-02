@@ -22,6 +22,7 @@ import { usePhoneAuth } from "@/components/PhoneAuthGate";
 import { useToast } from "@/components/ToastProvider";
 import { compressImageFiles } from "@/lib/imageCompression";
 import { createListingInDb } from "@/lib/listingsApi";
+import { fileToDataUrl, saveLocalListing } from "@/lib/localListings";
 import { uploadPropertyImages } from "@/lib/storage";
 import { isSupabaseConfigured } from "@/lib/supabase";
 import { listingFormSchema } from "@/lib/validation";
@@ -298,9 +299,13 @@ export default function CreateListingForm({
         showToast({ type: "success", message: "E'lon muvaffaqiyatli joylandi!" });
         onSuccess?.(created);
       } else {
-        // Supabase ulanmagan holatda lokal demo ko'rinish
+        // Telefon demo sessiyasi yoki lokal rejimda doimiy saqlash (localStorage)
+        const dataUrls = await Promise.all(
+          filesToUpload.map((f) => fileToDataUrl(f))
+        );
         const localListing: Listing = {
-          id: `uy-${Date.now()}`,
+          id: `uy-user-${Date.now()}`,
+          user_id: session?.id || "local",
           category: valid.category,
           title: valid.title,
           description:
@@ -318,11 +323,13 @@ export default function CreateListingForm({
           nearUniversity: valid.near_university || undefined,
           with_owner: valid.with_owner ?? null,
           amenities: valid.amenities,
-          images: images.map((item) => item.previewUrl),
+          images: dataUrls,
           contact_phone: valid.contact_phone,
           status: "active",
+          created_at: new Date().toISOString(),
           isVerified: true,
         };
+        saveLocalListing(localListing);
         setCreatedListing(localListing);
         showToast({ type: "success", message: "E'lon muvaffaqiyatli joylandi!" });
         onSuccess?.(localListing);

@@ -1,4 +1,5 @@
 import { MOCK_LISTINGS } from "@/data/mockListings";
+import { getLocalListings } from "@/lib/localListings";
 import { Listing, ListingStatus, ListingType, Profile, StudentGender } from "@/types/listing";
 import { deletePropertyImages } from "./storage";
 import { supabase } from "./supabase";
@@ -168,6 +169,18 @@ export interface ListingDetailResult {
 export async function fetchListingById(
   id: string
 ): Promise<ListingDetailResult | null> {
+  const localMatch = getLocalListings().find((item) => item.id === id);
+  if (localMatch) {
+    return {
+      listing: localMatch,
+      owner: {
+        full_name: "E'lon muallifi",
+        phone_number: localMatch.contact_phone,
+        created_at: localMatch.created_at || new Date().toISOString(),
+      },
+    };
+  }
+
   const mockMatch = MOCK_LISTINGS.find((item) => item.id === id);
   if (mockMatch) {
     return {
@@ -241,12 +254,16 @@ export async function fetchUserListings(userId: string): Promise<Listing[]> {
 export async function fetchListingsByIds(ids: string[]): Promise<Listing[]> {
   if (ids.length === 0) return [];
 
+  const localMatches = getLocalListings().filter((item) =>
+    ids.includes(item.id)
+  );
   const mockMatches = MOCK_LISTINGS.filter((item) => ids.includes(item.id));
-  const mockIds = new Set(mockMatches.map((m) => m.id));
-  const remainingIds = ids.filter((id) => !mockIds.has(id));
+  const combinedLocalAndMock = [...localMatches, ...mockMatches];
+  const foundIds = new Set(combinedLocalAndMock.map((m) => m.id));
+  const remainingIds = ids.filter((id) => !foundIds.has(id));
 
   if (!supabase || remainingIds.length === 0) {
-    return mockMatches;
+    return combinedLocalAndMock;
   }
 
   const { data, error } = await supabase
@@ -255,14 +272,14 @@ export async function fetchListingsByIds(ids: string[]): Promise<Listing[]> {
     .in("id", remainingIds);
 
   if (error) {
-    return mockMatches;
+    return combinedLocalAndMock;
   }
 
   const dbMatches = (data || []).map((row) =>
     mapRowToListing(row as Record<string, unknown>)
   );
 
-  return [...dbMatches, ...mockMatches];
+  return [...dbMatches, ...combinedLocalAndMock];
 }
 
 export type UpdateListingInput = Omit<CreateListingInput, "user_id" | "images"> & {

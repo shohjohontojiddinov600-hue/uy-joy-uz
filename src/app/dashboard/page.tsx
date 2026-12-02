@@ -37,6 +37,11 @@ import {
   fetchUserListings,
   updateListingStatusInDb,
 } from "@/lib/listingsApi";
+import {
+  deleteLocalListing,
+  getLocalListings,
+  updateLocalListingStatus,
+} from "@/lib/localListings";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import { Listing } from "@/types/listing";
 
@@ -71,11 +76,18 @@ export default function DashboardPage() {
       setLoadingData(true);
       try {
         await loadFavorites();
+        const localAll = getLocalListings();
+        const localMine = session
+          ? localAll.filter(
+              (l) => !l.user_id || l.user_id === session.id || l.user_id === "local"
+            )
+          : localAll;
+
         if (user) {
           const mine = await fetchUserListings(user.id);
-          setMyListings(mine);
+          setMyListings([...localMine, ...mine]);
         } else {
-          setMyListings([]);
+          setMyListings(localMine);
         }
       } catch (err) {
         showToast({
@@ -89,7 +101,7 @@ export default function DashboardPage() {
         setLoadingData(false);
       }
     },
-    [loadFavorites, showToast]
+    [loadFavorites, session, showToast]
   );
 
   useEffect(() => {
@@ -138,25 +150,31 @@ export default function DashboardPage() {
   }, [loadFavorites]);
 
   const handleToggleStatus = async (item: Listing) => {
-    if (!currentUser) return;
     const nextStatus = item.status === "active" ? "sold" : "active";
     setBusyId(item.id);
     try {
-      const updated = await updateListingStatusInDb(
-        item.id,
-        currentUser.id,
-        nextStatus
-      );
-      setMyListings((prev) =>
-        prev.map((l) => (l.id === item.id ? updated : l))
-      );
-      showToast({
-        type: "success",
-        message:
-          nextStatus === "sold"
-            ? "E'lon 'Sotildi / Band qilindi' deb belgilandi."
-            : "E'lon qayta faollashtirildi.",
-      });
+      let updated: Listing | null = null;
+      if (item.id.startsWith("uy-user-")) {
+        updated = updateLocalListingStatus(item.id, nextStatus);
+      } else if (currentUser) {
+        updated = await updateListingStatusInDb(
+          item.id,
+          currentUser.id,
+          nextStatus
+        );
+      }
+      if (updated) {
+        setMyListings((prev) =>
+          prev.map((l) => (l.id === item.id ? updated! : l))
+        );
+        showToast({
+          type: "success",
+          message:
+            nextStatus === "sold"
+              ? "E'lon 'Sotildi / Band qilindi' deb belgilandi."
+              : "E'lon qayta faollashtirildi.",
+        });
+      }
     } catch (err) {
       showToast({
         type: "error",
@@ -169,7 +187,6 @@ export default function DashboardPage() {
   };
 
   const handleDelete = async (item: Listing) => {
-    if (!currentUser) return;
     const confirmed = window.confirm(
       `"${item.title}" e'lonini va uning rasmlarini butunlay o'chirmoqchimisiz?`
     );
@@ -177,7 +194,11 @@ export default function DashboardPage() {
 
     setBusyId(item.id);
     try {
-      await deleteListingInDb(item.id, currentUser.id, item.images);
+      if (item.id.startsWith("uy-user-")) {
+        deleteLocalListing(item.id);
+      } else if (currentUser) {
+        await deleteListingInDb(item.id, currentUser.id, item.images);
+      }
       setMyListings((prev) => prev.filter((l) => l.id !== item.id));
       showToast({
         type: "success",
@@ -522,10 +543,10 @@ export default function DashboardPage() {
         onClose={() => setIsAuthModalOpen(false)}
       />
 
-      {editingListing && currentUser && (
+      {editingListing && (currentUser || session) && (
         <EditListingModal
           listing={editingListing}
-          userId={currentUser.id}
+          userId={currentUser?.id || session?.id || "local"}
           onClose={() => setEditingListing(null)}
           onUpdated={(updated) =>
             setMyListings((prev) =>

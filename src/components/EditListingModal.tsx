@@ -5,6 +5,7 @@ import { Loader2, Save, X } from "lucide-react";
 import { AMENITIES_OPTIONS, CITIES, UZBEKISTAN_REGIONS } from "@/data/mockListings";
 import { useToast } from "@/components/ToastProvider";
 import { updateListingInDb } from "@/lib/listingsApi";
+import { updateLocalListing } from "@/lib/localListings";
 import { listingFormSchema } from "@/lib/validation";
 import { Listing, ListingType, StudentGender } from "@/types/listing";
 
@@ -86,6 +87,34 @@ export default function EditListingModal({
     const valid = parsed.data;
     setSaving(true);
     try {
+      if (listing.id.startsWith("uy-user-")) {
+        const updatedLocal: Listing = {
+          ...listing,
+          category: valid.category,
+          title: valid.title,
+          description: valid.description,
+          price: valid.price,
+          currency: valid.currency,
+          pricePeriod: valid.category !== "sale" ? "oyiga" : undefined,
+          city: valid.city,
+          district: valid.district,
+          address: valid.district ? `${valid.city}, ${valid.district}` : valid.city,
+          rooms: valid.rooms,
+          area_sqm: valid.area_sqm,
+          student_gender: valid.student_gender ?? null,
+          available_spots: valid.available_spots ?? null,
+          nearUniversity: valid.near_university || undefined,
+          with_owner: valid.with_owner ?? null,
+          amenities: valid.amenities,
+          contact_phone: valid.contact_phone,
+        };
+        updateLocalListing(updatedLocal);
+        showToast({ type: "success", message: "E'lon muvaffaqiyatli yangilandi!" });
+        onUpdated(updatedLocal);
+        onClose();
+        return;
+      }
+
       const updated = await updateListingInDb(listing.id, userId, {
         category: valid.category,
         title: valid.title,
