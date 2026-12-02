@@ -324,11 +324,11 @@ export default function PhoneAuthGate({
 
   if (!isReady) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-[#081B33]">
-        <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-[#F59E0B] to-[#D97706] text-slate-950 shadow-lg shadow-[#F59E0B]/25">
+      <div className="flex min-h-screen flex-col items-center justify-center bg-white">
+        <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-lg shadow-emerald-500/25">
           <Home className="h-7 w-7" />
         </div>
-        <Loader2 className="mt-4 h-6 w-6 animate-spin text-[#F59E0B]" />
+        <Loader2 className="mt-4 h-6 w-6 animate-spin text-emerald-600" />
       </div>
     );
   }
@@ -337,201 +337,196 @@ export default function PhoneAuthGate({
     const formattedTimer = `00:${String(timer).padStart(2, "0")}`;
 
     return (
-      <div className="relative flex min-h-screen flex-col justify-end overflow-hidden bg-[#061325] px-4 pt-56 pb-6 md:justify-center md:px-10 md:py-8 lg:px-16">
-        {/* Telefon uchun vertikal orqa fon */}
+      <div className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-white px-4 py-8">
+        {/* Oq fon ustida nafis rangli nurlar va nuqtali to'r */}
+        <div aria-hidden="true" className="bg-dot-pattern pointer-events-none absolute inset-0 opacity-60" />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-[url('/images/hero-mobile-bg.jpg')] bg-cover bg-top md:hidden"
+          className="pointer-events-none absolute -top-28 -left-28 h-96 w-96 rounded-full bg-emerald-400/15 blur-3xl"
         />
-        {/* Noutbuk / Kompyuter uchun keng gorizontal orqa fon */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 hidden bg-[url('/images/hero-bg.jpg')] bg-cover bg-center md:block"
+          className="pointer-events-none absolute -right-28 -bottom-28 h-96 w-96 rounded-full bg-sky-400/15 blur-3xl"
         />
-
-        {/* Telefonda pastki forma uchun, noutbukda o'ng tarafdagi forma uchun silliq gradient qatlam */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#061325] via-[#081B33]/65 to-transparent md:bg-gradient-to-r md:from-[#061325]/10 md:via-[#081B33]/35 md:to-[#061325]/90"
+          className="pointer-events-none absolute top-1/3 right-1/4 h-64 w-64 rounded-full bg-violet-400/10 blur-3xl"
         />
 
-        <div className="relative z-10 mx-auto flex w-full max-w-6xl justify-center md:justify-end">
-          {/* O'ng / Pastki qism: Ro'yxatdan o'tish va kirish kartochkasi */}
-          <div className="w-full max-w-md">
-            <div className="rounded-3xl border border-white/20 bg-[#081B33]/78 p-5 text-white shadow-2xl backdrop-blur-xl sm:p-8">
-          {/* Logo va sarlavha */}
-          <div className="flex flex-col items-center text-center">
-            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-[#F59E0B] to-[#D97706] text-slate-950 shadow-lg shadow-[#F59E0B]/30">
-              <Home className="h-7 w-7" />
-            </div>
-            <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-white">
-              Uy <span className="text-[#F59E0B]">Joy</span>
-            </h1>
-            <p className="mt-1.5 text-sm leading-relaxed text-slate-200">
-              Xush kelibsiz! Davom etish uchun telefon raqamingizni kiriting
-            </p>
-          </div>
-
-          {/* Bosqich indikatori */}
-          <div className="mt-6 flex items-center justify-center gap-2">
-            <span
-              className={`h-1.5 w-12 rounded-full transition-colors ${
-                step === 1 ? "bg-[#F59E0B]" : "bg-[#F59E0B]/40"
-              }`}
-            />
-            <span
-              className={`h-1.5 w-12 rounded-full transition-colors ${
-                step === 2 ? "bg-[#F59E0B]" : "bg-white/20"
-              }`}
-            />
-          </div>
-
-          {errorMsg && (
-            <div className="mt-5 flex items-start gap-2.5 rounded-2xl border border-rose-400/40 bg-rose-500/20 p-3.5 text-xs font-medium text-rose-100">
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-300" />
-              <span>{errorMsg}</span>
-            </div>
-          )}
-
-          {step === 1 ? (
-            <form onSubmit={handleStep1Submit} className="mt-6 space-y-4">
-              <div>
-                <label className="text-xs font-bold text-slate-200">
-                  Ism va familiya *
-                </label>
-                <div className="relative mt-1.5">
-                  <UserIcon className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#F59E0B]" />
-                  <input
-                    type="text"
-                    required
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    placeholder="Masalan: Azizbek Karimov"
-                    className="w-full rounded-2xl border border-white/20 bg-white/10 py-3 pr-4 pl-10 text-sm text-white placeholder:text-slate-300 focus:border-[#F59E0B] focus:bg-white/15 focus:outline-none"
-                  />
-                </div>
+        <div className="relative z-10 w-full max-w-md">
+          <div className="rounded-3xl border border-slate-200/80 bg-white/95 p-6 text-slate-900 shadow-[0_20px_60px_-15px_rgba(15,23,42,0.12)] backdrop-blur-xl sm:p-8">
+            {/* Logo va sarlavha */}
+            <div className="flex flex-col items-center text-center">
+              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-lg shadow-emerald-500/30">
+                <Home className="h-7 w-7" />
               </div>
+              <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-slate-900">
+                Uy <span className="text-emerald-600">Joy</span>
+              </h1>
+              <p className="mt-1.5 text-sm leading-relaxed text-slate-500">
+                Xush kelibsiz! Davom etish uchun telefon raqamingizni kiriting
+              </p>
+            </div>
 
-              <div>
-                <label className="text-xs font-bold text-slate-200">
-                  Telefon raqamingiz *
-                </label>
-                <div className="mt-1.5 flex items-center overflow-hidden rounded-2xl border border-white/20 bg-white/10 focus-within:border-[#F59E0B] focus-within:bg-white/15">
-                  <div className="flex items-center gap-1.5 border-r border-white/20 bg-white/10 px-3.5 py-3 text-sm font-bold text-white">
-                    <Phone className="h-4 w-4 text-[#F59E0B]" />
-                    <span>+998</span>
+            {/* Bosqich indikatori */}
+            <div className="mt-6 flex items-center justify-center gap-2">
+              <span
+                className={`h-1.5 w-12 rounded-full transition-colors ${
+                  step === 1 ? "bg-emerald-500" : "bg-emerald-200"
+                }`}
+              />
+              <span
+                className={`h-1.5 w-12 rounded-full transition-colors ${
+                  step === 2 ? "bg-emerald-500" : "bg-slate-200"
+                }`}
+              />
+            </div>
+
+            {errorMsg && (
+              <div className="mt-5 flex items-start gap-2.5 rounded-2xl border border-rose-200 bg-rose-50 p-3.5 text-xs font-medium text-rose-700">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-500" />
+                <span>{errorMsg}</span>
+              </div>
+            )}
+
+            {step === 1 ? (
+              <form onSubmit={handleStep1Submit} className="mt-6 space-y-4">
+                <div>
+                  <label className="text-xs font-bold text-slate-700">
+                    Ism va familiya *
+                  </label>
+                  <div className="relative mt-1.5">
+                    <UserIcon className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-emerald-600" />
+                    <input
+                      type="text"
+                      required
+                      value={fullName}
+                      onChange={(e) => setFullName(e.target.value)}
+                      placeholder="Masalan: Azizbek Karimov"
+                      className="w-full rounded-2xl border border-slate-200 bg-slate-50/70 py-3 pr-4 pl-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:outline-none"
+                    />
                   </div>
-                  <input
-                    type="tel"
-                    inputMode="numeric"
-                    required
-                    value={formatUzPhoneInput(phoneDigits)}
-                    onChange={handlePhoneInputChange}
-                    placeholder="(90) 123-45-67"
-                    className="w-full bg-transparent px-3.5 py-3 text-sm font-semibold tracking-wide text-white placeholder:font-normal placeholder:text-slate-300 focus:outline-none"
-                  />
                 </div>
-              </div>
 
-              <button
-                type="submit"
-                disabled={loading}
-                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#F59E0B] to-[#D97706] py-3.5 text-sm font-extrabold text-slate-950 shadow-lg shadow-[#F59E0B]/25 transition-all hover:brightness-110 disabled:opacity-60"
-              >
-                {loading ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <>
-                    <span>SMS kod olish</span>
-                    <ArrowRight className="h-4 w-4" />
-                  </>
-                )}
-              </button>
-            </form>
-          ) : (
-            <form onSubmit={handleVerifyOtp} className="mt-6 space-y-5">
-              <div className="rounded-2xl border border-white/15 bg-white/10 p-3.5 text-center">
-                <p className="text-xs text-slate-200">
-                  Tasdiqlash kodi quyidagi raqamga yuborildi:
-                </p>
-                <p className="mt-1 text-sm font-extrabold text-white">
-                  {formatUzPhoneDisplay(phoneDigits)}
-                </p>
-                {isDemoOtpMode && (
-                  <p className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-[#F59E0B]/20 px-2.5 py-0.5 text-[11px] font-semibold text-[#FCD34D]">
-                    <CheckCircle2 className="h-3 w-3" />
-                    Test rejimi: istalgan 4 xonali kod (masalan: 1234)
-                  </p>
-                )}
-              </div>
+                <div>
+                  <label className="text-xs font-bold text-slate-700">
+                    Telefon raqamingiz *
+                  </label>
+                  <div className="mt-1.5 flex items-center overflow-hidden rounded-2xl border border-slate-200 bg-slate-50/70 focus-within:border-emerald-500 focus-within:bg-white">
+                    <div className="flex items-center gap-1.5 border-r border-slate-200 bg-slate-100/80 px-3.5 py-3 text-sm font-bold text-slate-800">
+                      <Phone className="h-4 w-4 text-emerald-600" />
+                      <span>+998</span>
+                    </div>
+                    <input
+                      type="tel"
+                      inputMode="numeric"
+                      required
+                      value={formatUzPhoneInput(phoneDigits)}
+                      onChange={handlePhoneInputChange}
+                      placeholder="(90) 123-45-67"
+                      className="w-full bg-transparent px-3.5 py-3 text-sm font-semibold tracking-wide text-slate-900 placeholder:font-normal placeholder:text-slate-400 focus:outline-none"
+                    />
+                  </div>
+                </div>
 
-              {/* 4 xonali OTP katakchalar */}
-              <div className="flex justify-center gap-3">
-                {otpDigits.map((digit, idx) => (
-                  <input
-                    key={idx}
-                    ref={(el) => {
-                      otpRefs.current[idx] = el;
-                    }}
-                    type="text"
-                    inputMode="numeric"
-                    maxLength={1}
-                    value={digit}
-                    onChange={(e) => handleOtpChange(idx, e.target.value)}
-                    onKeyDown={(e) => handleOtpKeyDown(idx, e)}
-                    onPaste={handleOtpPaste}
-                    aria-label={`Kod raqami ${idx + 1}`}
-                    className="h-14 w-14 rounded-2xl border-2 border-white/25 bg-white/10 text-center text-xl font-extrabold text-white transition-colors focus:border-[#F59E0B] focus:bg-white/20 focus:outline-none"
-                  />
-                ))}
-              </div>
-
-              <button
-                type="submit"
-                disabled={loading}
-                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#F59E0B] to-[#D97706] py-3.5 text-sm font-extrabold text-slate-950 shadow-lg shadow-[#F59E0B]/25 transition-all hover:brightness-110 disabled:opacity-60"
-              >
-                {loading ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <span>Tasdiqlash va kirish</span>
-                )}
-              </button>
-
-              <div className="flex items-center justify-between pt-1 text-xs">
                 <button
-                  type="button"
-                  onClick={() => {
-                    setStep(1);
-                    setErrorMsg(null);
-                  }}
-                  className="inline-flex items-center gap-1 font-semibold text-slate-200 hover:text-[#F59E0B]"
+                  type="submit"
+                  disabled={loading}
+                  className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 py-3.5 text-sm font-bold text-white shadow-lg shadow-emerald-500/25 transition-all hover:brightness-105 disabled:opacity-60"
                 >
-                  <ArrowLeft className="h-3.5 w-3.5" />
-                  <span>Raqamni o&apos;zgartirish</span>
+                  {loading ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <>
+                      <span>SMS kod olish</span>
+                      <ArrowRight className="h-4 w-4" />
+                    </>
+                  )}
+                </button>
+              </form>
+            ) : (
+              <form onSubmit={handleVerifyOtp} className="mt-6 space-y-5">
+                <div className="rounded-2xl border border-emerald-100 bg-emerald-50/70 p-3.5 text-center">
+                  <p className="text-xs text-slate-600">
+                    Tasdiqlash kodi quyidagi raqamga yuborildi:
+                  </p>
+                  <p className="mt-1 text-sm font-extrabold text-slate-900">
+                    {formatUzPhoneDisplay(phoneDigits)}
+                  </p>
+                  {isDemoOtpMode && (
+                    <p className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
+                      <CheckCircle2 className="h-3 w-3" />
+                      Test rejimi: istalgan 4 xonali kod (masalan: 1234)
+                    </p>
+                  )}
+                </div>
+
+                {/* 4 xonali OTP katakchalar */}
+                <div className="flex justify-center gap-3">
+                  {otpDigits.map((digit, idx) => (
+                    <input
+                      key={idx}
+                      ref={(el) => {
+                        otpRefs.current[idx] = el;
+                      }}
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={1}
+                      value={digit}
+                      onChange={(e) => handleOtpChange(idx, e.target.value)}
+                      onKeyDown={(e) => handleOtpKeyDown(idx, e)}
+                      onPaste={handleOtpPaste}
+                      aria-label={`Kod raqami ${idx + 1}`}
+                      className="h-14 w-14 rounded-2xl border-2 border-slate-200 bg-slate-50/70 text-center text-xl font-extrabold text-slate-900 transition-colors focus:border-emerald-500 focus:bg-white focus:outline-none"
+                    />
+                  ))}
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 py-3.5 text-sm font-bold text-white shadow-lg shadow-emerald-500/25 transition-all hover:brightness-105 disabled:opacity-60"
+                >
+                  {loading ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <span>Tasdiqlash va kirish</span>
+                  )}
                 </button>
 
-                {timer > 0 ? (
-                  <span className="font-medium text-slate-300">
-                    Kodni qayta yuborish {formattedTimer}
-                  </span>
-                ) : (
+                <div className="flex items-center justify-between pt-1 text-xs">
                   <button
                     type="button"
-                    onClick={sendOtpCode}
-                    className="font-bold text-[#F59E0B] hover:underline"
+                    onClick={() => {
+                      setStep(1);
+                      setErrorMsg(null);
+                    }}
+                    className="inline-flex items-center gap-1 font-semibold text-slate-600 hover:text-emerald-600"
                   >
-                    Qayta yuborish
+                    <ArrowLeft className="h-3.5 w-3.5" />
+                    <span>Raqamni o&apos;zgartirish</span>
                   </button>
-                )}
-              </div>
-            </form>
-          )}
 
-          <div className="mt-6 flex items-center justify-center gap-1.5 border-t border-white/15 pt-4 text-[11px] text-slate-300">
-            <ShieldCheck className="h-4 w-4 text-[#F59E0B]" />
-            <span>Ma&apos;lumotlaringiz xavfsiz himoyalangan</span>
-          </div>
+                  {timer > 0 ? (
+                    <span className="font-medium text-slate-400">
+                      Kodni qayta yuborish {formattedTimer}
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={sendOtpCode}
+                      className="font-bold text-emerald-600 hover:underline"
+                    >
+                      Qayta yuborish
+                    </button>
+                  )}
+                </div>
+              </form>
+            )}
+
+            <div className="mt-6 flex items-center justify-center gap-1.5 border-t border-slate-100 pt-4 text-[11px] text-slate-400">
+              <ShieldCheck className="h-4 w-4 text-emerald-600" />
+              <span>Ma&apos;lumotlaringiz xavfsiz himoyalangan</span>
             </div>
           </div>
         </div>
