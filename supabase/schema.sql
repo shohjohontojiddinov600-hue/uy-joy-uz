@@ -155,3 +155,21 @@ ALTER TABLE public.listings
   ADD COLUMN IF NOT EXISTS near_university TEXT,
   ADD COLUMN IF NOT EXISTS with_owner BOOLEAN DEFAULT FALSE;
 
+-- ============================================================================
+-- 4. OTP CODES JADVALI (Eskiz.uz SMS Autentifikatsiya)
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.otp_codes (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  phone TEXT NOT NULL,
+  code TEXT NOT NULL,
+  expires_at TIMESTAMPTZ NOT NULL,
+  verified BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_otp_codes_phone_created
+  ON public.otp_codes(phone, created_at DESC);
+
+ALTER TABLE public.profiles
+  ADD COLUMN IF NOT EXISTS phone TEXT UNIQUE;
+

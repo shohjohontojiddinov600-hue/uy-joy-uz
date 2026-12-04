@@ -29,9 +29,7 @@ import {
   PhoneUserSession,
   savePhoneSession,
   toE164UzPhone,
-  upsertUserProfile,
 } from "@/lib/phoneAuth";
-import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import { sanitizeText } from "@/lib/validation";
 
 interface PhoneAuthContextValue {
@@ -41,7 +39,7 @@ interface PhoneAuthContextValue {
 
 const PhoneAuthContext = createContext<PhoneAuthContextValue>({
   session: null,
-  signOut: async () => {},
+  signOut: async () => { },
 });
 
 export function usePhoneAuth() {
@@ -57,85 +55,31 @@ export default function PhoneAuthGate({
   const [session, setSession] = useState<PhoneUserSession | null>(null);
   const [isReady, setIsReady] = useState(false);
 
-  // 2-bosqichli forma holatlari
+  // 2-bosqichli forma holatlari (5 xonali OTP)
   const [step, setStep] = useState<1 | 2>(1);
   const [fullName, setFullName] = useState("");
   const [phoneDigits, setPhoneDigits] = useState(""); // 9 ta raqam
-  const [otpDigits, setOtpDigits] = useState<string[]>(["", "", "", ""]);
+  const [otpDigits, setOtpDigits] = useState<string[]>(["", "", "", "", ""]);
   const [timer, setTimer] = useState(60);
-  const [isDemoOtpMode, setIsDemoOtpMode] = useState(true);
+  const [devTestCode, setDevTestCode] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const otpRefs = useRef<(HTMLInputElement | null)[]>([]);
 
-  const syncSession = useCallback(async () => {
-    const stored = getStoredPhoneSession();
-    if (stored) {
-      setSession(stored);
-      setIsReady(true);
-      return;
-    }
-
-    if (isSupabaseConfigured && supabase) {
-      const {
-        data: { session: supaSession },
-      } = await supabase.auth.getSession();
-
-      if (supaSession?.user) {
-        const user = supaSession.user;
-        const phone =
-          user.phone ||
-          (user.user_metadata?.phone_number as string | undefined) ||
-          "";
-        const name =
-          (user.user_metadata?.full_name as string | undefined) ||
-          user.email ||
-          "Foydalanuvchi";
-
-        if (phone || user.email) {
-          const restored: PhoneUserSession = {
-            id: user.id,
-            full_name: name,
-            phone_number: phone,
-            isDemo: false,
-            created_at: user.created_at || new Date().toISOString(),
-          };
-          savePhoneSession(restored);
-          setSession(restored);
-          setIsReady(true);
-          return;
-        }
-      }
-    }
-
-    setSession(null);
-    setIsReady(true);
-  }, []);
-
   useEffect(() => {
-    syncSession();
+    const stored = getStoredPhoneSession();
+    setSession(stored);
+    setIsReady(true);
 
     const onAuthChanged = () => {
       setSession(getStoredPhoneSession());
     };
     window.addEventListener(AUTH_CHANGED_EVENT, onAuthChanged);
-
-    let sub: { unsubscribe: () => void } | null = null;
-    if (isSupabaseConfigured && supabase) {
-      const { data } = supabase.auth.onAuthStateChange((_event, supaSess) => {
-        if (!supaSess && !getStoredPhoneSession()) {
-          setSession(null);
-        }
-      });
-      sub = data.subscription;
-    }
-
     return () => {
       window.removeEventListener(AUTH_CHANGED_EVENT, onAuthChanged);
-      sub?.unsubscribe();
     };
-  }, [syncSession]);
+  }, []);
 
   // 60 soniyalik taymer (2-bosqichda)
   useEffect(() => {
@@ -148,9 +92,11 @@ export default function PhoneAuthGate({
 
   const handleSignOut = useCallback(async () => {
     await clearPhoneSession();
+    fetch("/api/auth/logout", { method: "POST" }).catch(() => { });
     setSession(null);
     setStep(1);
-    setOtpDigits(["", "", "", ""]);
+    setOtpDigits(["", "", "", "", ""]);
+    setDevTestCode(null);
     setErrorMsg(null);
     showToast({ type: "info", message: "Hisobingizdan chiqdingiz." });
   }, [showToast]);
@@ -174,42 +120,53 @@ export default function PhoneAuthGate({
 
     setLoading(true);
     const e164 = toE164UzPhone(phoneDigits);
-    let demoFallback = true;
 
     try {
-      if (isSupabaseConfigured && supabase) {
-        const { error } = await supabase.auth.signInWithOtp({
+      const res = await fetch("/api/auth/send-otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
           phone: e164,
-          options: {
-            data: { full_name: cleanName },
-          },
-        });
-        if (!error) {
-          demoFallback = false;
-        }
+          fullName: cleanName,
+        }),
+      });
+
+      const data = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        testMode?: boolean;
+        devCode?: string;
+      };
+
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || "SMS-kod yuborishda xatolik yuz berdi.");
       }
-    } catch {
-      demoFallback = true;
+
+      setDevTestCode(data.testMode && data.devCode ? data.devCode : null);
+      setStep(2);
+      setTimer(60);
+      setOtpDigits(["", "", "", "", ""]);
+      setTimeout(() => otpRefs.current[0]?.focus(), 100);
+
+      if (data.testMode && data.devCode) {
+        showToast({
+          type: "info",
+          message: `Test rejimi: SMS-kod ${data.devCode}`,
+        });
+      } else {
+        showToast({
+          type: "success",
+          message: `${formatUzPhoneDisplay(phoneDigits)} raqamiga 5 xonali SMS-kod yuborildi.`,
+        });
+      }
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error
+          ? err.message
+          : "SMS-kod yuborishda xatolik yuz berdi."
+      );
     } finally {
       setLoading(false);
-    }
-
-    setIsDemoOtpMode(demoFallback);
-    setStep(2);
-    setTimer(60);
-    setOtpDigits(["", "", "", ""]);
-    setTimeout(() => otpRefs.current[0]?.focus(), 100);
-
-    if (demoFallback) {
-      showToast({
-        type: "info",
-        message: "Test rejimi: tasdiqlash uchun 1234 kodini kiriting.",
-      });
-    } else {
-      showToast({
-        type: "success",
-        message: `${formatUzPhoneDisplay(phoneDigits)} raqamiga SMS kod yuborildi.`,
-      });
     }
   };
 
@@ -225,7 +182,7 @@ export default function PhoneAuthGate({
     setOtpDigits(next);
     setErrorMsg(null);
 
-    if (digit && index < 3) {
+    if (digit && index < 4) {
       otpRefs.current[index + 1]?.focus();
     }
   };
@@ -243,11 +200,11 @@ export default function PhoneAuthGate({
     const pasted = e.clipboardData
       .getData("text")
       .replace(/\D/g, "")
-      .slice(0, 4);
-    if (pasted.length === 4) {
+      .slice(0, 5);
+    if (pasted.length === 5) {
       e.preventDefault();
       setOtpDigits(pasted.split(""));
-      otpRefs.current[3]?.focus();
+      otpRefs.current[4]?.focus();
     }
   };
 
@@ -255,8 +212,8 @@ export default function PhoneAuthGate({
     e.preventDefault();
     setErrorMsg(null);
     const code = otpDigits.join("");
-    if (code.length !== 4) {
-      setErrorMsg("4 xonali tasdiqlash kodini to'liq kiriting.");
+    if (code.length !== 5) {
+      setErrorMsg("5 xonali SMS-kodni to'liq kiriting.");
       return;
     }
 
@@ -266,56 +223,36 @@ export default function PhoneAuthGate({
     const e164 = toE164UzPhone(phoneDigits);
 
     try {
-      if (!isDemoOtpMode && isSupabaseConfigured && supabase) {
-        const { data, error } = await supabase.auth.verifyOtp({
+      const res = await fetch("/api/auth/verify-otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
           phone: e164,
-          token: code,
-          type: "sms",
-        });
+          code,
+          fullName: cleanName,
+          formattedPhone,
+        }),
+      });
 
-        if (error || !data.user) {
-          throw new Error(
-            error?.message || "SMS kod noto'g'ri yoki muddati tugagan."
-          );
-        }
-
-        await upsertUserProfile(data.user.id, cleanName, formattedPhone);
-
-        const newSession: PhoneUserSession = {
-          id: data.user.id,
-          full_name: cleanName,
-          phone_number: formattedPhone,
-          isDemo: false,
-          created_at: data.user.created_at || new Date().toISOString(),
-        };
-        savePhoneSession(newSession);
-        setSession(newSession);
-        showToast({
-          type: "success",
-          message: `Xush kelibsiz, ${cleanName}!`,
-        });
-        return;
-      }
-
-      // Demo / Fallback rejimi (SMS provayder ulanmagan holatda istalgan 4 xonali kod, masalan 1234)
-      const demoId = `phone-${phoneDigits}`;
-      const newSession: PhoneUserSession = {
-        id: demoId,
-        full_name: cleanName,
-        phone_number: formattedPhone,
-        isDemo: true,
-        created_at: new Date().toISOString(),
+      const data = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        user?: PhoneUserSession;
       };
 
-      savePhoneSession(newSession);
-      setSession(newSession);
+      if (!res.ok || !data.ok || !data.user) {
+        throw new Error(data.error || "Kod noto'g'ri yoki muddati tugagan");
+      }
+
+      savePhoneSession(data.user);
+      setSession(data.user);
       showToast({
         type: "success",
-        message: `Xush kelibsiz, ${cleanName}!`,
+        message: `Xush kelibsiz, ${data.user.full_name}!`,
       });
     } catch (err) {
       setErrorMsg(
-        err instanceof Error ? err.message : "Tasdiqlashda xatolik yuz berdi."
+        err instanceof Error ? err.message : "Kod noto'g'ri yoki muddati tugagan"
       );
     } finally {
       setLoading(false);
@@ -324,210 +261,203 @@ export default function PhoneAuthGate({
 
   if (!isReady) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-white">
-        <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-lg shadow-emerald-500/25">
+      <div className="flex min-h-screen flex-col items-center justify-center bg-[#081B33]">
+        <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-[#F59E0B] to-[#D97706] text-slate-950 shadow-lg shadow-[#F59E0B]/25">
           <Home className="h-7 w-7" />
         </div>
-        <Loader2 className="mt-4 h-6 w-6 animate-spin text-emerald-600" />
+        <Loader2 className="mt-4 h-6 w-6 animate-spin text-[#F59E0B]" />
       </div>
     );
   }
 
   if (!session) {
-    const formattedTimer = `00:${String(timer).padStart(2, "0")}`;
+    const minutes = String(Math.floor(timer / 60)).padStart(2, "0");
+    const seconds = String(timer % 60).padStart(2, "0");
+    const formattedTimer = `${minutes}:${seconds}`;
 
     return (
-      <div className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-white px-4 py-8">
-        {/* Oq fon ustida nafis rangli nurlar va nuqtali to'r */}
-        <div aria-hidden="true" className="bg-dot-pattern pointer-events-none absolute inset-0 opacity-60" />
+      <div className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-[#081B33] px-4 py-8">
+        {/* To'q ko'k va oltin ambient nurlar */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -top-28 -left-28 h-96 w-96 rounded-full bg-emerald-400/15 blur-3xl"
+          className="pointer-events-none absolute -top-28 -left-28 h-96 w-96 rounded-full bg-[#1D61E7]/20 blur-3xl"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -right-28 -bottom-28 h-96 w-96 rounded-full bg-sky-400/15 blur-3xl"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute top-1/3 right-1/4 h-64 w-64 rounded-full bg-violet-400/10 blur-3xl"
+          className="pointer-events-none absolute -right-28 -bottom-28 h-96 w-96 rounded-full bg-[#F59E0B]/15 blur-3xl"
         />
 
-        <div className="relative z-10 w-full max-w-md">
-          <div className="rounded-3xl border border-slate-200/80 bg-white/95 p-6 text-slate-900 shadow-[0_20px_60px_-15px_rgba(15,23,42,0.12)] backdrop-blur-xl sm:p-8">
-            {/* Logo va sarlavha */}
-            <div className="flex flex-col items-center text-center">
-              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-lg shadow-emerald-500/30">
-                <Home className="h-7 w-7" />
-              </div>
-              <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-slate-900">
-                Uy <span className="text-emerald-600">Joy</span>
-              </h1>
-              <p className="mt-1.5 text-sm leading-relaxed text-slate-500">
-                Xush kelibsiz! Davom etish uchun telefon raqamingizni kiriting
-              </p>
+        <div className="relative z-10 w-full max-w-md rounded-3xl border border-white/20 bg-white/10 p-6 text-white shadow-2xl backdrop-blur-xl sm:p-8">
+          {/* Logo va sarlavha */}
+          <div className="flex flex-col items-center text-center">
+            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-[#F59E0B] to-[#D97706] text-slate-950 shadow-lg shadow-[#F59E0B]/30">
+              <Home className="h-7 w-7" />
             </div>
+            <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-white">
+              Uy <span className="text-[#F59E0B]">Joy</span>
+            </h1>
+            <p className="mt-1.5 text-sm leading-relaxed text-slate-200">
+              Xush kelibsiz! Davom etish uchun telefon raqamingizni kiriting
+            </p>
+          </div>
 
-            {/* Bosqich indikatori */}
-            <div className="mt-6 flex items-center justify-center gap-2">
-              <span
-                className={`h-1.5 w-12 rounded-full transition-colors ${
-                  step === 1 ? "bg-emerald-500" : "bg-emerald-200"
+          {/* Bosqich indikatori */}
+          <div className="mt-6 flex items-center justify-center gap-2">
+            <span
+              className={`h-1.5 w-12 rounded-full transition-colors ${step === 1 ? "bg-[#F59E0B]" : "bg-[#F59E0B]/40"
                 }`}
-              />
-              <span
-                className={`h-1.5 w-12 rounded-full transition-colors ${
-                  step === 2 ? "bg-emerald-500" : "bg-slate-200"
+            />
+            <span
+              className={`h-1.5 w-12 rounded-full transition-colors ${step === 2 ? "bg-[#F59E0B]" : "bg-white/20"
                 }`}
-              />
+            />
+          </div>
+
+          {errorMsg && (
+            <div className="mt-5 flex items-start gap-2.5 rounded-2xl border border-rose-400/40 bg-rose-500/20 p-3.5 text-xs font-medium text-rose-100">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-300" />
+              <span>{errorMsg}</span>
             </div>
+          )}
 
-            {errorMsg && (
-              <div className="mt-5 flex items-start gap-2.5 rounded-2xl border border-rose-200 bg-rose-50 p-3.5 text-xs font-medium text-rose-700">
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-500" />
-                <span>{errorMsg}</span>
+          {step === 1 ? (
+            <form onSubmit={handleStep1Submit} className="mt-6 space-y-4">
+              <div>
+                <label className="text-xs font-bold text-slate-200">
+                  Ism va familiya *
+                </label>
+                <div className="relative mt-1.5">
+                  <UserIcon className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#F59E0B]" />
+                  <input
+                    type="text"
+                    required
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    placeholder="Masalan: Azizbek Karimov"
+                    className="w-full rounded-2xl border border-white/20 bg-white/10 py-3 pr-4 pl-10 text-sm text-white placeholder:text-slate-300 focus:border-[#F59E0B] focus:bg-white/15 focus:outline-none"
+                  />
+                </div>
               </div>
-            )}
 
-            {step === 1 ? (
-              <form onSubmit={handleStep1Submit} className="mt-6 space-y-4">
-                <div>
-                  <label className="text-xs font-bold text-slate-700">
-                    Ism va familiya *
-                  </label>
-                  <div className="relative mt-1.5">
-                    <UserIcon className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-emerald-600" />
-                    <input
-                      type="text"
-                      required
-                      value={fullName}
-                      onChange={(e) => setFullName(e.target.value)}
-                      placeholder="Masalan: Azizbek Karimov"
-                      className="w-full rounded-2xl border border-slate-200 bg-slate-50/70 py-3 pr-4 pl-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:outline-none"
-                    />
+              <div>
+                <label className="text-xs font-bold text-slate-200">
+                  Telefon raqamingiz *
+                </label>
+                <div className="mt-1.5 flex items-center overflow-hidden rounded-2xl border border-white/20 bg-white/10 focus-within:border-[#F59E0B] focus-within:bg-white/15">
+                  <div className="flex items-center gap-1.5 border-r border-white/20 bg-white/10 px-3.5 py-3 text-sm font-bold text-white">
+                    <Phone className="h-4 w-4 text-[#F59E0B]" />
+                    <span>+998</span>
                   </div>
+                  <input
+                    type="tel"
+                    inputMode="numeric"
+                    required
+                    value={formatUzPhoneInput(phoneDigits)}
+                    onChange={handlePhoneInputChange}
+                    placeholder="(90) 123-45-67"
+                    className="w-full bg-transparent px-3.5 py-3 text-sm font-semibold tracking-wide text-white placeholder:font-normal placeholder:text-slate-300 focus:outline-none"
+                  />
                 </div>
+              </div>
 
-                <div>
-                  <label className="text-xs font-bold text-slate-700">
-                    Telefon raqamingiz *
-                  </label>
-                  <div className="mt-1.5 flex items-center overflow-hidden rounded-2xl border border-slate-200 bg-slate-50/70 focus-within:border-emerald-500 focus-within:bg-white">
-                    <div className="flex items-center gap-1.5 border-r border-slate-200 bg-slate-100/80 px-3.5 py-3 text-sm font-bold text-slate-800">
-                      <Phone className="h-4 w-4 text-emerald-600" />
-                      <span>+998</span>
-                    </div>
-                    <input
-                      type="tel"
-                      inputMode="numeric"
-                      required
-                      value={formatUzPhoneInput(phoneDigits)}
-                      onChange={handlePhoneInputChange}
-                      placeholder="(90) 123-45-67"
-                      className="w-full bg-transparent px-3.5 py-3 text-sm font-semibold tracking-wide text-slate-900 placeholder:font-normal placeholder:text-slate-400 focus:outline-none"
-                    />
-                  </div>
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 py-3.5 text-sm font-bold text-white shadow-lg shadow-emerald-500/25 transition-all hover:brightness-105 disabled:opacity-60"
-                >
-                  {loading ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <>
-                      <span>SMS kod olish</span>
-                      <ArrowRight className="h-4 w-4" />
-                    </>
-                  )}
-                </button>
-              </form>
-            ) : (
-              <form onSubmit={handleVerifyOtp} className="mt-6 space-y-5">
-                <div className="rounded-2xl border border-emerald-100 bg-emerald-50/70 p-3.5 text-center">
-                  <p className="text-xs text-slate-600">
-                    Tasdiqlash kodi quyidagi raqamga yuborildi:
-                  </p>
-                  <p className="mt-1 text-sm font-extrabold text-slate-900">
+              <button
+                type="submit"
+                disabled={loading}
+                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#F59E0B] to-[#D97706] py-3.5 text-sm font-extrabold text-slate-950 shadow-lg shadow-[#F59E0B]/25 transition-all hover:brightness-110 disabled:opacity-60"
+              >
+                {loading ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <>
+                    <span>SMS-kod yuborish</span>
+                    <ArrowRight className="h-4 w-4" />
+                  </>
+                )}
+              </button>
+            </form>
+          ) : (
+            <form onSubmit={handleVerifyOtp} className="mt-6 space-y-5">
+              <div className="rounded-2xl border border-white/15 bg-white/10 p-3.5 text-center">
+                <p className="text-xs text-slate-200">
+                  <strong className="text-white">
                     {formatUzPhoneDisplay(phoneDigits)}
+                  </strong>{" "}
+                  raqamiga 5 xonali SMS-kod yuborildi
+                </p>
+                {devTestCode && (
+                  <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-[#F59E0B]/20 px-3 py-1 text-xs font-bold text-[#FCD34D]">
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    <span>Test rejimi kodi: {devTestCode}</span>
                   </p>
-                  {isDemoOtpMode && (
-                    <p className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
-                      <CheckCircle2 className="h-3 w-3" />
-                      Test rejimi: istalgan 4 xonali kod (masalan: 1234)
-                    </p>
-                  )}
-                </div>
+                )}
+              </div>
 
-                {/* 4 xonali OTP katakchalar */}
-                <div className="flex justify-center gap-3">
-                  {otpDigits.map((digit, idx) => (
-                    <input
-                      key={idx}
-                      ref={(el) => {
-                        otpRefs.current[idx] = el;
-                      }}
-                      type="text"
-                      inputMode="numeric"
-                      maxLength={1}
-                      value={digit}
-                      onChange={(e) => handleOtpChange(idx, e.target.value)}
-                      onKeyDown={(e) => handleOtpKeyDown(idx, e)}
-                      onPaste={handleOtpPaste}
-                      aria-label={`Kod raqami ${idx + 1}`}
-                      className="h-14 w-14 rounded-2xl border-2 border-slate-200 bg-slate-50/70 text-center text-xl font-extrabold text-slate-900 transition-colors focus:border-emerald-500 focus:bg-white focus:outline-none"
-                    />
-                  ))}
-                </div>
+              {/* 5 xonali OTP katakchalar */}
+              <div className="flex justify-center gap-2.5">
+                {otpDigits.map((digit, idx) => (
+                  <input
+                    key={idx}
+                    ref={(el) => {
+                      otpRefs.current[idx] = el;
+                    }}
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={1}
+                    value={digit}
+                    onChange={(e) => handleOtpChange(idx, e.target.value)}
+                    onKeyDown={(e) => handleOtpKeyDown(idx, e)}
+                    onPaste={handleOtpPaste}
+                    aria-label={`Kod raqami ${idx + 1}`}
+                    className="h-13 w-12 rounded-2xl border-2 border-white/25 bg-white/10 py-3 text-center text-xl font-extrabold text-white transition-colors focus:border-[#F59E0B] focus:bg-white/20 focus:outline-none sm:h-14 sm:w-13"
+                  />
+                ))}
+              </div>
 
+              <button
+                type="submit"
+                disabled={loading}
+                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#F59E0B] to-[#D97706] py-3.5 text-sm font-extrabold text-slate-950 shadow-lg shadow-[#F59E0B]/25 transition-all hover:brightness-110 disabled:opacity-60"
+              >
+                {loading ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <span>Tasdiqlash va kirish</span>
+                )}
+              </button>
+
+              <div className="flex items-center justify-between pt-1 text-xs">
                 <button
-                  type="submit"
-                  disabled={loading}
-                  className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 py-3.5 text-sm font-bold text-white shadow-lg shadow-emerald-500/25 transition-all hover:brightness-105 disabled:opacity-60"
+                  type="button"
+                  onClick={() => {
+                    setStep(1);
+                    setErrorMsg(null);
+                  }}
+                  className="inline-flex items-center gap-1 font-semibold text-slate-200 hover:text-[#F59E0B]"
                 >
-                  {loading ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <span>Tasdiqlash va kirish</span>
-                  )}
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  <span>Raqamni o&apos;zgartirish</span>
                 </button>
 
-                <div className="flex items-center justify-between pt-1 text-xs">
+                {timer > 0 ? (
+                  <span className="font-medium text-slate-300">
+                    Qayta yuborish {formattedTimer}
+                  </span>
+                ) : (
                   <button
                     type="button"
-                    onClick={() => {
-                      setStep(1);
-                      setErrorMsg(null);
-                    }}
-                    className="inline-flex items-center gap-1 font-semibold text-slate-600 hover:text-emerald-600"
+                    onClick={sendOtpCode}
+                    className="font-bold text-[#F59E0B] hover:underline"
                   >
-                    <ArrowLeft className="h-3.5 w-3.5" />
-                    <span>Raqamni o&apos;zgartirish</span>
+                    Kodni qayta yuborish
                   </button>
+                )}
+              </div>
+            </form>
+          )}
 
-                  {timer > 0 ? (
-                    <span className="font-medium text-slate-400">
-                      Kodni qayta yuborish {formattedTimer}
-                    </span>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={sendOtpCode}
-                      className="font-bold text-emerald-600 hover:underline"
-                    >
-                      Qayta yuborish
-                    </button>
-                  )}
-                </div>
-              </form>
-            )}
-
-            <div className="mt-6 flex items-center justify-center gap-1.5 border-t border-slate-100 pt-4 text-[11px] text-slate-400">
-              <ShieldCheck className="h-4 w-4 text-emerald-600" />
-              <span>Ma&apos;lumotlaringiz xavfsiz himoyalangan</span>
-            </div>
+          <div className="mt-6 flex items-center justify-center gap-1.5 border-t border-white/15 pt-4 text-[11px] text-slate-300">
+            <ShieldCheck className="h-4 w-4 text-[#F59E0B]" />
+            <span>Ma&apos;lumotlaringiz xavfsiz himoyalangan</span>
           </div>
         </div>
       </div>
@@ -540,4 +470,3 @@ export default function PhoneAuthGate({
     </PhoneAuthContext.Provider>
   );
 }
-
